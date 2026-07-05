@@ -23,9 +23,13 @@ on your own GPU via WebGPU — no server, no accounts, nothing to pay for.
 ## Honesty note
 
 This is a qualitative tool. The grid is far too coarse to resolve boundary
-layers, so absolute numbers are ballpark at best — but *trends* (more wing →
-more downforce and drag, higher tail ride → weaker diffuser…) behave
-correctly, which is what makes it fun for exploring ideas.
+layers, so absolute numbers are ballpark at best — the point is comparing
+setups. Verified so far: stable long runs, drag positive and bluff-body-sized,
+plain sedan ≈ zero lift, adding wing + splitter + steep diffuser ≈ +0.9 to the
+downforce coefficient, and a realistic-looking turbulent wake. Small changes
+(a few degrees of wing angle) need the Balanced or Detailed grid to rise above
+the simulation's natural force fluctuation — give the readout ~10 s to settle
+after a change, and use the history chart to compare.
 
 ## Run it
 
