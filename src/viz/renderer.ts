@@ -247,7 +247,7 @@ export class Renderer {
     const scene = new Float32Array(24);
     scene.set(camera.viewProj(), 0);
     scene.set(camera.eye(), 16);
-    scene.set([0.45, 0.8, 0.35, 0], 20);
+    scene.set([-0.4, 0.75, -0.5, 0], 20); // sun roughly from the default camera side
     d.queue.writeBuffer(this.sceneU, 0, scene);
 
     const g = sim.grid;

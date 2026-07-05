@@ -16,7 +16,9 @@ struct Car {
 const DEG: f32 = 0.017453292519943295;
 const PI: f32 = 3.141592653589793;
 
-fn carField(p: vec3f, c: Car) -> f32 {
+// minTh: minimum plate thickness (m) so thin devices survive voxelization;
+// the voxelizer passes ~1.6 lattice cells, display code would pass 0.
+fn carField(p: vec3f, c: Car, minTh: f32) -> f32 {
   let x = p.x; let y = p.y; let z = p.z;
   var v: f32 = -1.0;
   let t = x / c.length;
@@ -79,9 +81,10 @@ fn carField(p: vec3f, c: Car) -> f32 {
 
   // splitter
   if (c.splitterLen > 0.005) {
+    let sth = max(0.03, minTh);
     let sv = min(min(
       min(x + c.splitterLen, 0.3 - x) / 0.08,
-      (0.015 - abs(y - (c.rideF - 0.005))) / 0.03),
+      (0.5 * sth - abs(y - (c.rideF - 0.005))) / 0.03),
       (0.46 * c.width - abs(z)) / 0.08);
     v = max(v, sv);
   }
@@ -98,13 +101,13 @@ fn carField(p: vec3f, c: Car) -> f32 {
     if (xp > -0.1 && xp < ch * 1.2 && abs(z) < 0.5 * c.wingSpan + 0.05) {
       let xn = clamp(xp / ch, 0.0, 1.0);
       let cam = -c.wingCamber * ch * sin(PI * xn);
-      let th = 0.05 * ch + 0.008;
+      let th = max(0.05 * ch + 0.008, minTh);
       let plate = min(min(
         (0.5 * th - abs(yp - cam)) / 0.04,
         min(xp, ch - xp) / 0.06),
         (0.5 * c.wingSpan - 0.02 - abs(z)) / 0.06);
       let ep = min(min(
-        (0.012 - abs(abs(z) - 0.5 * c.wingSpan)) / 0.02,
+        (0.5 * max(0.024, minTh) - abs(abs(z) - 0.5 * c.wingSpan)) / 0.02,
         min(xp + 0.05 * ch, 1.1 * ch - xp) / 0.06),
         (0.13 * ch - abs(yp)) / 0.05);
       v = max(v, max(plate, ep));

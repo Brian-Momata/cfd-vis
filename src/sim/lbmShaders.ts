@@ -244,7 +244,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     (f32(z) + 0.5 - f32(NZ) * 0.5) * G.dx,
   );
   var m: u32 = 0u;
-  if (carField(p, C) > 0.0) { m = 1u; }
+  if (carField(p, C, 1.6 * G.dx) > 0.0) { m = 1u; }
 
   let old = mask[cell];
   if (old == 1u && m == 0u) {

@@ -44,7 +44,12 @@ export function halfWidthAt(t: number, c: CarParams): number {
     Math.pow(1 - ss(0.86, 1.03, t), 0.25);
 }
 
-export function carField(x: number, y: number, z: number, c: CarParams): number {
+/**
+ * @param minTh minimum plate thickness (meters). The sim voxelizer passes
+ * ~1.6 lattice cells so thin devices (wing, splitter, endplates) don't alias
+ * away; the display mesher passes 0 to keep them visually thin.
+ */
+export function carField(x: number, y: number, z: number, c: CarParams, minTh = 0): number {
   let v = -1;
   const t = x / c.length;
 
@@ -97,9 +102,10 @@ export function carField(x: number, y: number, z: number, c: CarParams): number 
 
   // ---- front splitter: thin plate under the nose ----
   if (c.splitterLen > 0.005) {
+    const sth = Math.max(0.03, minTh);
     const sv = Math.min(
       Math.min(x + c.splitterLen, 0.3 - x) / 0.08,
-      (0.015 - Math.abs(y - (c.rideF - 0.005))) / 0.03,
+      (0.5 * sth - Math.abs(y - (c.rideF - 0.005))) / 0.03,
       (0.46 * c.width - Math.abs(z)) / 0.08,
     );
     v = Math.max(v, sv);
@@ -118,14 +124,14 @@ export function carField(x: number, y: number, z: number, c: CarParams): number 
     if (xp > -0.1 && xp < ch * 1.2 && Math.abs(z) < 0.5 * c.wingSpan + 0.05) {
       const xn = Math.min(1, Math.max(0, xp / ch));
       const cam = -c.wingCamber * ch * Math.sin(Math.PI * xn);
-      const th = 0.05 * ch + 0.008;
+      const th = Math.max(0.05 * ch + 0.008, minTh);
       const plate = Math.min(
         (0.5 * th - Math.abs(yp - cam)) / 0.04,
         Math.min(xp, ch - xp) / 0.06,
         (0.5 * c.wingSpan - 0.02 - Math.abs(z)) / 0.06,
       );
       const ep = Math.min(
-        (0.012 - Math.abs(Math.abs(z) - 0.5 * c.wingSpan)) / 0.02,
+        (0.5 * Math.max(0.024, minTh) - Math.abs(Math.abs(z) - 0.5 * c.wingSpan)) / 0.02,
         Math.min(xp + 0.05 * ch, 1.1 * ch - xp) / 0.06,
         (0.13 * ch - Math.abs(yp)) / 0.05,
       );
