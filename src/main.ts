@@ -12,6 +12,12 @@ import { buildPanel, type TunnelSettings, type VizSettings } from './ui/panel';
 import { exportJSON, loadSetup, saveSetup, snapshots } from './state/setups';
 
 async function start() {
+  if (new URLSearchParams(location.search).get('nogpu') === '1') {
+    showFatal('Diagnostic mode (?nogpu=1): WebGPU was NOT initialized. ' +
+      'If you can read this, the page itself renders fine and the black screen ' +
+      'is caused by creating the WebGPU device on this GPU driver.');
+    return;
+  }
   const gpu = await initGPU();
   const { device, format } = gpu;
 
@@ -29,9 +35,12 @@ async function start() {
   const car = cloneParams(PRESETS[search.get('preset') ?? DEFAULT_PRESET] ?? PRESETS[DEFAULT_PRESET]);
   const aoaOverride = search.get('aoa');
   if (aoaOverride !== null) car.wingAoaDeg = Number(aoaOverride);
+  // integrated GPUs get the lighter default grid
+  const vendor = gpu.adapter.info?.vendor ?? '';
+  const igpu = /intel|arm|qualcomm|apple/i.test(vendor);
   const tunnel: TunnelSettings = {
     speedKmh: 120,
-    resolution: grids[0].name === 'Tiny' ? 'Tiny' : 'Balanced',
+    resolution: grids[0].name === 'Tiny' ? 'Tiny' : (igpu ? 'Fast' : 'Balanced'),
     paused: false,
   };
   const viz: VizSettings = {
@@ -180,7 +189,16 @@ async function start() {
       }
     }
 
+    const fr = frame;
+    if (fr <= 3) device.pushErrorScope('validation');
     renderer.draw(camera, sim, viz, U_LAT, particles.count, t / 1000);
+    if (fr <= 3) {
+      device.popErrorScope().then((err) => {
+        if (err) console.error(`render frame ${fr} validation error:`, err.message);
+        else if (fr === 1) console.log('first render frame submitted cleanly,',
+          `canvas ${canvas.width}x${canvas.height}`);
+      });
+    }
     gpuBusy = true;
     device.queue.onSubmittedWorkDone().then(() => { gpuBusy = false; });
 

@@ -14,7 +14,9 @@ export interface VizOptions {
   particles: boolean;
 }
 
-const SAMPLES = 4;
+// MSAA sample count; ?msaa=0 forces single-sample (workaround for drivers
+// whose compositor chokes on multisample resolve into the swapchain)
+const SAMPLES = new URLSearchParams(location.search).get('msaa') === '0' ? 1 : 4;
 
 export class Renderer {
   private device: GPUDevice;
@@ -184,15 +186,17 @@ export class Renderer {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(8, Math.floor(this.canvas.clientWidth * dpr));
     const h = Math.max(8, Math.floor(this.canvas.clientHeight * dpr));
-    if (this.canvas.width === w && this.canvas.height === h && this.msaa) return;
+    if (this.canvas.width === w && this.canvas.height === h && this.depth) return;
     this.canvas.width = w;
     this.canvas.height = h;
     this.msaa?.destroy();
     this.depth?.destroy();
-    this.msaa = this.device.createTexture({
-      size: [w, h], sampleCount: SAMPLES, format: this.format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT, label: 'msaa',
-    });
+    if (SAMPLES > 1) {
+      this.msaa = this.device.createTexture({
+        size: [w, h], sampleCount: SAMPLES, format: this.format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT, label: 'msaa',
+      });
+    }
     this.depth = this.device.createTexture({
       size: [w, h], sampleCount: SAMPLES, format: 'depth24plus',
       usage: GPUTextureUsage.RENDER_ATTACHMENT, label: 'depth',
@@ -265,12 +269,14 @@ export class Renderer {
     const enc = d.createCommandEncoder({ label: 'render' });
     const pass = enc.beginRenderPass({
       colorAttachments: [{
-        view: this.msaa.createView(),
-        resolveTarget: this.offscreen
-          ? this.offTex!.createView()
-          : this.ctx.getCurrentTexture().createView(),
+        view: SAMPLES > 1
+          ? this.msaa.createView()
+          : (this.offscreen ? this.offTex!.createView() : this.ctx.getCurrentTexture().createView()),
+        resolveTarget: SAMPLES > 1
+          ? (this.offscreen ? this.offTex!.createView() : this.ctx.getCurrentTexture().createView())
+          : undefined,
         loadOp: 'clear',
-        storeOp: 'discard',
+        storeOp: SAMPLES > 1 ? 'discard' : 'store',
         clearValue: { r: 0.055, g: 0.068, b: 0.09, a: 1 },
       }],
       depthStencilAttachment: {

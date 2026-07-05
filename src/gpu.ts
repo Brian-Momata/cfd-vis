@@ -22,22 +22,37 @@ export async function initGPU(): Promise<GpuContext> {
 
   // The distribution buffers are large; ask for as much storage-binding room
   // as the adapter offers (capped — we never need more than ~512 MB).
+  // ?minlimits=1 skips the request (diagnostic for finicky drivers); the
+  // default limits still fit the Fast and Balanced grids.
+  const minLimits = new URLSearchParams(location.search).get('minlimits') === '1';
   const cap = 512 * 1024 * 1024;
   const wantBinding = Math.min(adapter.limits.maxStorageBufferBindingSize, cap);
   const wantBuffer = Math.min(adapter.limits.maxBufferSize, cap);
 
-  const device = await adapter.requestDevice({
-    requiredLimits: {
-      maxStorageBufferBindingSize: wantBinding,
-      maxBufferSize: wantBuffer,
-    },
-  });
+  let device: GPUDevice;
+  try {
+    device = await adapter.requestDevice(minLimits ? {} : {
+      requiredLimits: {
+        maxStorageBufferBindingSize: wantBinding,
+        maxBufferSize: wantBuffer,
+      },
+    });
+  } catch (e) {
+    console.warn('requestDevice with elevated limits failed, retrying with defaults:', e);
+    device = await adapter.requestDevice();
+  }
+
+  console.log(
+    `WebGPU adapter: vendor=${adapter.info?.vendor ?? '?'} arch=${adapter.info?.architecture ?? '?'} ` +
+    `device=${adapter.info?.device ?? '?'}`,
+  );
 
   device.addEventListener('uncapturederror', (ev) => {
     console.error('WebGPU error:', (ev as GPUUncapturedErrorEvent).error.message);
   });
 
   device.lost.then((info) => {
+    console.error(`WebGPU device lost (${info.reason}): ${info.message}`);
     if (info.reason !== 'destroyed') {
       showFatal(`GPU device lost: ${info.message}. Reload the page to restart.`);
     }
@@ -47,7 +62,7 @@ export async function initGPU(): Promise<GpuContext> {
     device,
     adapter,
     format: navigator.gpu.getPreferredCanvasFormat(),
-    maxStorage: wantBinding,
+    maxStorage: device.limits.maxStorageBufferBindingSize,
   };
 }
 
