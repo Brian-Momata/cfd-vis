@@ -122,8 +122,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         f[i] = fo;
         if (U.accum > 0.5) {
           let ev = vec3f(E[i]);
-          // force on body along the link direction (-e_i)
-          let dfl = -2.0 * fo * ev;
+          // force on body along the link direction (-e_i).
+          // Subtract the rest-equilibrium weight so we measure gauge pressure:
+          // sums to zero on closed surfaces, and removes the fake static-
+          // pressure force where the body touches the ground (wheel patches).
+          let dfl = -2.0 * (fo - W[i]) * ev;
           dF += dfl;
           // pitching moment about (xref, 0) in the xy plane
           dM += (f32(x) + 0.5 - U.xref) * dfl.y - (f32(y) + 0.5) * dfl.x;
@@ -158,7 +161,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
   let q = sqrt(pxx * pxx + pyy * pyy + pzz * pzz + 2.0 * (pxy * pxy + pxz * pxz + pyz * pyz));
   // Smagorinsky subgrid model: effective relaxation time from local stress
-  let tau = 0.5 * (U.tau0 + sqrt(U.tau0 * U.tau0 + 25.46 * U.smag * U.smag * q / rho));
+  var tau = 0.5 * (U.tau0 + sqrt(U.tau0 * U.tau0 + 25.46 * U.smag * U.smag * q / rho));
+  // sponge zone: extra viscosity near the outlet damps reflections
+  tau += 0.15 * smoothstep(f32(NX) - 12.0, f32(NX) - 1.0, f32(x));
 
   // TRT collision (magic parameter 1/4): far more stable than BGK near
   // bounce-back walls at low viscosity.

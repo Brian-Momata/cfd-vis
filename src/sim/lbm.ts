@@ -267,10 +267,13 @@ export class LBMSim {
     const down = -this.sFy;
     const clDown = down / q;
 
-    // front-axle downforce from the pitching moment about the rear axle
+    // front-axle downforce from the pitching moment about the rear axle;
+    // balance is meaningless when total downforce is near zero
     const wbLat = this.wheelbase / this.grid.dx;
     const downFront = this.sMz / wbLat;
-    const frontPct = down > 1e-6 ? Math.min(1.5, Math.max(-0.5, downFront / down)) : 0.5;
+    const frontPct = clDown > 0.05
+      ? Math.min(1.5, Math.max(-0.5, downFront / down))
+      : NaN;
 
     const uPhys = this.speedKmh / 3.6;
     const cF = RHO_AIR * this.grid.dx * this.grid.dx * (uPhys / U_LAT) * (uPhys / U_LAT);

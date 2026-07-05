@@ -54,7 +54,7 @@ export class Hud {
     }
     this.cdEl.textContent = f.cd.toFixed(3);
     this.clEl.textContent = f.clDown.toFixed(3);
-    this.balEl.textContent = `${Math.round(f.frontPct * 100)}%`;
+    this.balEl.textContent = Number.isNaN(f.frontPct) ? '–' : `${Math.round(f.frontPct * 100)}%`;
     const lift = f.downN < 0;
     this.forcesEl.textContent =
       `@ ${speedKmh} km/h:  drag ${f.dragN.toFixed(0)} N · ` +
