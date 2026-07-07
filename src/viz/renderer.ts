@@ -244,6 +244,31 @@ export class Renderer {
     return cv.toDataURL('image/png');
   }
 
+  /** Diagnostic: max RGB channel value of the offscreen frame (offscreen mode only). */
+  async readMaxPixel(): Promise<number> {
+    if (!this.offTex) return -1;
+    const w = this.offTex.width, h = this.offTex.height;
+    const bpr = Math.ceil((w * 4) / 256) * 256;
+    const buf = this.device.createBuffer({
+      size: bpr * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const enc = this.device.createCommandEncoder();
+    enc.copyTextureToBuffer({ texture: this.offTex }, { buffer: buf, bytesPerRow: bpr }, [w, h]);
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const px = new Uint8Array(buf.getMappedRange());
+    let peak = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const s = y * bpr + x * 4;
+        peak = Math.max(peak, px[s], px[s + 1], px[s + 2]);
+      }
+    }
+    buf.unmap();
+    buf.destroy();
+    return peak;
+  }
+
   draw(camera: OrbitCamera, sim: LBMSim, opts: VizOptions, uLat: number, particleCount: number, time: number) {
     this.resize();
     const d = this.device;

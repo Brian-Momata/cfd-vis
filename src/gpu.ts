@@ -7,6 +7,13 @@ export interface GpuContext {
 
 export async function initGPU(): Promise<GpuContext> {
   if (!navigator.gpu) {
+    if (!window.isSecureContext) {
+      throw new Error(
+        'This page is not a secure context, so the browser hides WebGPU. ' +
+        `You are on ${location.origin} — open the app via http://localhost:` +
+        `${location.port || '5173'} (or HTTPS) instead of an IP address.`,
+      );
+    }
     throw new Error(
       'WebGPU is not available in this browser. Use a recent Chrome or Edge ' +
       '(or Firefox 141+) on a machine with a working GPU.',

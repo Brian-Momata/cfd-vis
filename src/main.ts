@@ -162,6 +162,29 @@ async function start() {
     return;
   }
 
+  // One-shot probe: render the same scene into an offscreen texture and read
+  // the pixels back. Distinguishes "shaders output black" from "the image is
+  // fine but never reaches the screen" — neither raises a validation error.
+  const runDiagProbe = async () => {
+    try {
+      const probe = new Renderer(device, document.createElement('canvas'), format, true);
+      probe.draw(camera, sim, {
+        sliceMode: 'off', slicePos: 0, sliceField: 'velocity',
+        carMode: 'paint', particles: false,
+      }, U_LAT, 0, 0);
+      const peak = await probe.readMaxPixel();
+      if (peak > 24) {
+        console.log(`diag: offscreen probe looks good (peak channel ${peak}/255). ` +
+          'Rendering works — if the canvas is black, the swapchain/compositor is dropping the frame.');
+      } else {
+        console.error(`diag: offscreen probe is black too (peak channel ${peak}/255). ` +
+          'The shaders produce no output on this driver.');
+      }
+    } catch (e) {
+      console.error('diag: offscreen probe failed:', e);
+    }
+  };
+
   // ---- main loop with adaptive substeps ----
   let substeps = 4;
   let lastT = performance.now();
@@ -195,8 +218,11 @@ async function start() {
     if (fr <= 3) {
       device.popErrorScope().then((err) => {
         if (err) console.error(`render frame ${fr} validation error:`, err.message);
-        else if (fr === 1) console.log('first render frame submitted cleanly,',
-          `canvas ${canvas.width}x${canvas.height}`);
+        else if (fr === 1) {
+          console.log('first render frame submitted cleanly,',
+            `canvas ${canvas.width}x${canvas.height}`);
+          void runDiagProbe();
+        }
       });
     }
     gpuBusy = true;
